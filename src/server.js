@@ -19,51 +19,53 @@ const MIME_TYPES = {
 
 const dataset = loadUsageDataset(DATA_PATH);
 
+export default function handleRequest(req, res) {
+  const reqUrl = new URL(req.url ?? '/', `http://${req.headers.host || 'localhost'}`);
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ status: 'ok', records: dataset.records.length }));
+    return;
+  }
+
+  if (req.method === 'GET' && reqUrl.pathname === '/api/usage') {
+    const filters = {
+      service: reqUrl.searchParams.get('service') || 'all',
+      from: reqUrl.searchParams.get('from') || '',
+      to: reqUrl.searchParams.get('to') || '',
+      search: reqUrl.searchParams.get('search') || '',
+    };
+    const payload = queryUsage(dataset, filters);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(payload));
+    return;
+  }
+
+  if (req.method === 'GET') {
+    const relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
+    const filePath = path.resolve(PUBLIC_DIR, relPath);
+
+    if (!filePath.startsWith(PUBLIC_DIR)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Forbidden');
+      return;
+    }
+
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': contentType });
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+  }
+
+  res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({ error: 'Not found' }));
+}
+
 export function createServer() {
-  return http.createServer((req, res) => {
-    const reqUrl = new URL(req.url ?? '/', `http://${req.headers.host || 'localhost'}`);
-
-    if (req.method === 'GET' && reqUrl.pathname === '/api/health') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ status: 'ok', records: dataset.records.length }));
-      return;
-    }
-
-    if (req.method === 'GET' && reqUrl.pathname === '/api/usage') {
-      const filters = {
-        service: reqUrl.searchParams.get('service') || 'all',
-        from: reqUrl.searchParams.get('from') || '',
-        to: reqUrl.searchParams.get('to') || '',
-        search: reqUrl.searchParams.get('search') || '',
-      };
-      const payload = queryUsage(dataset, filters);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(payload));
-      return;
-    }
-
-    if (req.method === 'GET') {
-      const relPath = reqUrl.pathname === '/' ? 'index.html' : reqUrl.pathname.replace(/^\/+/, '');
-      const filePath = path.resolve(PUBLIC_DIR, relPath);
-
-      if (!filePath.startsWith(PUBLIC_DIR)) {
-        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end('Forbidden');
-        return;
-      }
-
-      if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-        const ext = path.extname(filePath).toLowerCase();
-        const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-        res.writeHead(200, { 'Content-Type': contentType });
-        fs.createReadStream(filePath).pipe(res);
-        return;
-      }
-    }
-
-    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ error: 'Not found' }));
-  });
+  return http.createServer(handleRequest);
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
