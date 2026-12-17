@@ -343,6 +343,11 @@ export function queryUsage(dataset, filters = {}) {
       };
     });
 
+  const severityRank = { critical: 0, warning: 1, healthy: 2 };
+  serviceBreakdown.sort(
+    (a, b) => severityRank[a.status] - severityRank[b.status] || a.service.localeCompare(b.service)
+  );
+
   // Sort alerts: critical first, then by service
   alerts.sort((a, b) => a.service.localeCompare(b.service));
 

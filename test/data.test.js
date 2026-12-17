@@ -49,6 +49,7 @@ test('real dataset cleaning and degradation detection flags search', () => {
   const searchAlert = result.alerts.find((a) => a.service === 'search');
   assert.ok(searchAlert, 'Expected search to be flagged as degrading');
   assert.equal(searchAlert.severity, 'critical');
+  assert.equal(result.serviceBreakdown[0].service, 'search');
 
   // Verify date range and search filters
   const filtered = queryUsage(dataset, { from: '2026-10-24', to: '2026-10-30', search: 'eu-west-1' });
